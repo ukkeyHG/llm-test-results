@@ -197,3 +197,60 @@ slot      release: id  0 | task 60 | stop processing: n_tokens = 24429, truncate
 - `1_fibonacci_primes.py` : gemma-4-26B-A4B-it.Q4_K_M
 - `2_fibonacci_primes.py` : Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL
 - `3_fibonacci_primes.py` : Qwen3.6-35B-A3B-UD-Q4_K_XL
+
+## 追記：2026-04-30 Qwen3.6-35B-A3B コンテキスト拡張版
+
+`-c 131072`（128K）から `-c 204800`（200K）へコンテキストを拡張した構成。
+Claude Code 本家相当（200K）のコンテキスト窓を確保しつつ、安全マージン1692MiBを維持。
+あわせてサンプリングパラメータをQwen公式推奨値に揃えた。
+
+### 起動コマンド
+
+```powershell
+.\llama-server.exe `
+  -m "D:\llm\models\Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf" `
+  --alias qwen3.6-35b `
+  --host 127.0.0.1 `
+  --port 8080 `
+  -ngl 99 `
+  --n-cpu-moe 20 `
+  --ctx-size 204800 `
+  --parallel 1 `
+  --batch-size 2048 `
+  --ubatch-size 512 `
+  --flash-attn on `
+  --kv-unified `
+  --cache-type-k q4_0 `
+  --cache-type-v q4_0 `
+  --jinja `
+  --reasoning on `
+  --temp 0.6 `
+  --top-p 0.95 `
+  --top-k 20 `
+  --min-p 0.0 `
+  --presence-penalty 0.0 `
+  --repeat-penalty 1.0
+```
+
+### Claude Code 連携時の推論パフォーマンス
+
+**1回目：初回プロンプト処理**
+```text
+prompt eval time =   70776.87 ms / 24343 tokens (    2.91 ms per token,   343.94 tokens per second)
+       eval time =    1394.50 ms /    53 tokens (   26.31 ms per token,    38.01 tokens per second)
+      total time =   72171.37 ms / 24396 tokens
+```
+
+### 旧構成との比較
+
+| 項目 | 旧構成（c=131072） | 新構成（c=204800） |
+|---|---|---|
+| プリフィル速度 | 591.35 tok/s | 343.94 tok/s |
+| 生成速度 | 47.47 tok/s | 38.01 tok/s |
+| コンテキスト | 128K | 200K |
+| `--n-cpu-moe` | 18 | 20 |
+| `--temp` | 0.0 | 0.6（Qwen公式推奨） |
+| `--min-p` | 0.05 | 0.0（Qwen公式推奨） |
+| `--repeat-penalty` | 1.05 | 1.0（Qwen公式推奨） |
+
+コンテキスト拡張と引き換えに速度は低下したが、長時間セッション耐性とClaude Code本家との挙動一致を優先した構成。
